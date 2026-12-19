@@ -1,15 +1,5 @@
 #  Lumi AI
 
-### Your AI-Powered Coding Tutor & Interview Preparation Companion
-
-\<p align="center">
-&#x20; \*\*Learn Smarter • Code Better • Get Placement Ready\*\*
-\</p>
-
-An intelligent AI-powered platform that brings programming education and complete placement preparation together in one personalized learning environment.
-
----
-
 ##  About the Project
 
 Lumi AI is designed to bridge the gap between learning programming and becoming placement-ready.
@@ -171,4 +161,3 @@ This creates a continuous connection between programming education and interview
 
 ---
 
-\<p align="center">   ## ✨ Lumi AI   \*\*From Learning to Career Readiness.\*\*   \<br/>   Learn. Practice. Improve. Succeed. \</p>
