@@ -10,21 +10,21 @@ import {
   Play,
   Sparkles,
   Target,
-  TrendingUp,
   FileText,
   Clock,
 } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useApp } from '../context/AppContext';
+import { LumiLogo } from '../components/LumiLogo';
 import { RobotCompanion } from '../components/RobotCompanion';
 import { ProgressRing } from '../components/ProgressRing';
-import { WEEKLY_PROGRESS_DATA } from '../data/progressData';
+import { LearningProgressChart } from '../components/LearningProgressChart';
 import { CODING_LESSONS } from '../data/codingData';
 
 export const DashboardPage: React.FC = () => {
   const {
     profile,
     stats,
+    activityLog,
     dailyGoals,
     toggleDailyGoal,
     activities,
@@ -34,12 +34,16 @@ export const DashboardPage: React.FC = () => {
     setActivePage,
     setActiveInterviewModule,
     launchInterviewRoom,
-    isDark,
   } = useApp();
 
   const firstName = profile.name.split(' ')[0];
   const completedGoals = dailyGoals.filter((g) => g.completed).length;
-  const overallProgress = Math.round((stats.codingScore * 0.5 + stats.interviewReadiness * 0.5));
+  const overallProgress =
+    stats.codingScore === 0 && stats.interviewReadiness === 0
+      ? 0
+      : stats.codingScore > 0 && stats.interviewReadiness > 0
+        ? Math.round(stats.codingScore * 0.5 + stats.interviewReadiness * 0.5)
+        : Math.max(stats.codingScore, stats.interviewReadiness);
   const recommendedLessons = CODING_LESSONS.slice(0, 3);
 
   const hour = new Date().getHours();
@@ -55,9 +59,12 @@ export const DashboardPage: React.FC = () => {
 
         <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-4 text-center md:text-left max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-violet-500/12 border border-violet-400/25 px-3.5 py-1 text-xs font-bold text-violet-700 dark:text-violet-200">
-              <Sparkles className="w-3.5 h-3.5 text-violet-500" />
-              {profile.roleGoal} • {stats.streak}-day active streak
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+              <LumiLogo size="sm" showText={false} />
+              <div className="inline-flex items-center gap-2 rounded-full bg-violet-500/12 border border-violet-400/25 px-3.5 py-1 text-xs font-bold text-violet-700 dark:text-violet-200">
+                <Sparkles className="w-3.5 h-3.5 text-violet-500" />
+                {profile.roleGoal} • {stats.streak}-day active streak
+              </div>
             </div>
 
             <div>
@@ -94,7 +101,10 @@ export const DashboardPage: React.FC = () => {
                   happy: 'I love watching your problem-solving speed climb!',
                   encouraging: 'One clean commit, one mock answer at a time — you got this!',
                   thinking: 'Want to tackle Dynamic Programming or System Design next?',
-                  celebrating: 'Woohoo! You’re ahead of 82% of learners this week!',
+                  celebrating:
+                    stats.xp > 0
+                      ? `Awesome! You’ve logged ${activityLog.length} real learning event(s) and ${stats.xp} XP!`
+                      : 'Complete your first lesson or interview to earn your first XP!',
                 };
                 setRobotState(next, lines[next]);
               }}
@@ -114,8 +124,8 @@ export const DashboardPage: React.FC = () => {
               Learning Progress
             </p>
             <p className="mt-1.5 text-2xl font-extrabold text-slate-900 dark:text-white">{overallProgress}%</p>
-            <p className="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5" /> +6.4% this week
+            <p className="mt-1 text-xs font-medium text-slate-500 dark:text-violet-300/80">
+              {activityLog.length === 0 ? 'Start a lesson to begin' : `${activityLog.length} recorded activities`}
             </p>
           </div>
           <ProgressRing value={overallProgress} size={74} strokeWidth={7} />
@@ -171,54 +181,9 @@ export const DashboardPage: React.FC = () => {
 
       {/* Main Analytics + Daily Goals */}
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Weekly Velocity Chart */}
-        <div className="xl:col-span-2 glass-card rounded-3xl p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Weekly Growth Velocity</h3>
-              <p className="text-xs text-slate-500 dark:text-violet-300/80">
-                Coding accuracy vs. interview readiness score across the past 7 days
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-xs font-semibold">
-              <span className="flex items-center gap-1.5 text-violet-600 dark:text-violet-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-violet-500" /> Coding
-              </span>
-              <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Interviews
-              </span>
-            </div>
-          </div>
-          <div className="h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={WEEKLY_PROGRESS_DATA} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="dashCoding" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#7c3aed" stopOpacity={0.02} />
-                  </linearGradient>
-                  <linearGradient id="dashInterview" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="4 4" stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(124,58,237,0.12)'} />
-                <XAxis dataKey="day" stroke={isDark ? '#a8a0d1' : '#64748b'} fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis domain={[50, 100]} stroke={isDark ? '#a8a0d1' : '#64748b'} fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '14px',
-                    border: '1px solid rgba(124,58,237,0.25)',
-                    background: isDark ? '#1a1338' : '#ffffff',
-                    color: isDark ? '#f5f3ff' : '#1e1b4b',
-                    fontSize: '12px',
-                  }}
-                />
-                <Area type="monotone" dataKey="coding" name="Coding Score" stroke="#7c3aed" strokeWidth={2.5} fill="url(#dashCoding)" />
-                <Area type="monotone" dataKey="interview" name="Interview Score" stroke="#3b82f6" strokeWidth={2.5} fill="url(#dashInterview)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+        {/* Real-Time Daily / Weekly / Monthly Chart */}
+        <div className="xl:col-span-2">
+          <LearningProgressChart title="Real-Time Learning Progress" height={260} />
         </div>
 
         {/* Interactive Daily Goals */}
@@ -341,10 +306,16 @@ export const DashboardPage: React.FC = () => {
               </div>
               <div>
                 <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  Boost Your ATS Score Above 85%
+                  {stats.moduleScores.resume === null
+                    ? 'Run Your First ATS Resume Audit'
+                    : `Latest ATS Score: ${stats.moduleScores.resume}%`}
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-violet-200/80">
-                  Your last Full Stack resume audit scored 83%. Add CI/CD &amp; Web Vitals keywords to unlock ATS Optimizer.
+                  {stats.moduleScores.resume === null
+                    ? 'Upload a PDF or DOCX resume to extract skills, projects, and personalized interview questions.'
+                    : stats.moduleScores.resume >= 85
+                      ? 'Strong ATS match! Keep tailoring your projects to each target role.'
+                      : 'Add missing target keywords and measurable impact metrics to cross 85%.'}
                 </p>
               </div>
             </div>
@@ -363,8 +334,16 @@ export const DashboardPage: React.FC = () => {
         {/* Recent Activities */}
         <div className="glass-card rounded-3xl p-6">
           <h3 className="text-base font-extrabold text-slate-900 dark:text-white mb-4">Recent Activity</h3>
-          <div className="space-y-3">
-            {activities.slice(0, 5).map((item) => (
+          {activities.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-violet-300/60 dark:border-violet-500/30 p-6 text-center space-y-2">
+              <p className="text-xs font-bold text-slate-700 dark:text-violet-100">No activity recorded yet</p>
+              <p className="text-[11px] text-slate-500 dark:text-violet-300/75">
+                Complete a coding lesson, aptitude quiz, or mock interview to see your real history here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {activities.slice(0, 5).map((item) => (
               <div
                 key={item.id}
                 className="flex items-start gap-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-violet-200/40 dark:border-white/10 p-3"
@@ -404,7 +383,8 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
         </div>
       </section>
     </div>

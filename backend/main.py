@@ -19,15 +19,39 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+
+from auth import (
+    authenticate_user,
+    clear_user_data,
+    create_session_token,
+    create_user,
+    get_user_by_id,
+    init_db,
+    list_activity_events,
+    load_skill_profile,
+    load_user_state,
+    record_activity_event,
+    revoke_session_token,
+    save_skill_profile,
+    save_user_state,
+    verify_session_token,
+)
+from interview_service import (
+    build_interview_eval_system_prompt,
+    build_resume_sections,
+    extract_json_object,
+    extract_text_from_upload,
+)
 
 # Load backend/.env if present (does not overwrite existing OS env vars)
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH, override=False)
 
-app = FastAPI(title="Lumi AI Coding Mentor API", version="1.0.0")
+app = FastAPI(title="Lumi AI Platform API", version="2.0.0")
+init_db()
 
 # CORS for local Vite dev servers
 allowed_origins = [
@@ -43,9 +67,43 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+class SignupRequest(BaseModel):
+    fullName: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=180)
+    password: str = Field(..., min_length=8, max_length=128)
+    college: str = Field(default="", max_length=180)
+    experienceLevel: Literal["Beginner", "Intermediate", "Advanced"] = "Beginner"
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=180)
+    password: str = Field(..., min_length=1, max_length=128)
+    rememberMe: bool = False
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=180)
+
+
+class InterviewEvalRequest(BaseModel):
+    track: Literal["Technical", "Behavioral", "HR", "Mixed", "GD"] = "Technical"
+    role: str = Field(default="Full Stack Engineer", max_length=100)
+    difficulty: Literal["Beginner", "Intermediate", "Advanced"] = "Intermediate"
+    topic: Optional[str] = Field(default=None, max_length=100)
+    language: str = Field(default="Python", max_length=40)
+    question: str = Field(..., min_length=1, max_length=2000)
+    answer: str = Field(..., min_length=1, max_length=8000)
+
+
+class GdTurnRequest(BaseModel):
+    topic: str = Field(..., min_length=3, max_length=300)
+    userMessage: str = Field(..., min_length=1, max_length=3000)
+    history: List[Dict[str, str]] = Field(default_factory=list, max_length=20)
 
 
 class ChatTurn(BaseModel):
@@ -379,3 +437,264 @@ async def chat(req: ChatRequest):
         suggestedState=suggested_state,
         verdict=verdict,
     )
+
+
+def _extract_bearer(authorization: Optional[str]) -> Optional[str]:
+    if not authorization:
+        return None
+    if authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return None
+
+
+def _require_user(authorization: Optional[str]) -> Dict[str, Any]:
+    token = _extract_bearer(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    payload = verify_session_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Session expired or invalid. Please log in again.")
+    user = get_user_by_id(int(payload["uid"]))
+    if not user:
+        raise HTTPException(status_code=401, detail="Account not found.")
+    return user
+
+
+def _call_custom_llm_sync(cfg: Dict[str, Any], system_prompt: str, user_content: str, max_tokens: int = 1200) -> str:
+    provider = cfg["provider"]
+    model = cfg["model"]
+    api_key = cfg["api_key"]
+
+    if provider == "gemini":
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+            "generationConfig": {"temperature": 0.4, "maxOutputTokens": max_tokens},
+        }
+        data = _http_post_json(url, {"Content-Type": "application/json"}, payload)
+        parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts).strip()
+
+    if provider == "anthropic":
+        url = "https://api.anthropic.com/v1/messages"
+        payload = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": user_content}],
+            "temperature": 0.4,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+        }
+        data = _http_post_json(url, headers, payload)
+        blocks = data.get("content") or []
+        return "".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
+
+    url = f"{cfg['base_url']}/chat/completions"
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ],
+        "temperature": 0.4,
+        "max_tokens": max_tokens,
+    }
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    data = _http_post_json(url, headers, payload)
+    return (data["choices"][0]["message"]["content"] or "").strip()
+
+
+# ---------------------------------------------------------------------------
+# Authentication Endpoints
+# ---------------------------------------------------------------------------
+@app.post("/api/auth/signup")
+async def signup(req: SignupRequest):
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", req.email.strip()):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    try:
+        user = create_user(
+            full_name=req.fullName,
+            email=req.email,
+            password=req.password,
+            college=req.college,
+            experience_level=req.experienceLevel,
+        )
+    except Exception as exc:
+        if "UNIQUE" in str(exc).upper():
+            raise HTTPException(status_code=409, detail="An account with this email already exists.")
+        raise HTTPException(status_code=500, detail="Could not create account. Please try again.")
+    token = create_session_token(int(user["id"]), user["email"], remember_me=True)
+    return {"token": token, "user": user}
+
+
+@app.post("/api/auth/login")
+async def login(req: LoginRequest):
+    user = authenticate_user(req.email, req.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    token = create_session_token(int(user["id"]), user["email"], remember_me=req.rememberMe)
+    return {"token": token, "user": user}
+
+
+@app.post("/api/auth/logout")
+async def logout(authorization: Optional[str] = Header(default=None)):
+    token = _extract_bearer(authorization)
+    if token:
+        revoke_session_token(token)
+    return {"status": "logged_out"}
+
+
+@app.get("/api/auth/me")
+async def get_me(authorization: Optional[str] = Header(default=None)):
+    return {"user": _require_user(authorization)}
+
+
+@app.post("/api/auth/forgot-password")
+async def forgot_password(req: ForgotPasswordRequest):
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", req.email.strip()):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    # Demo-safe response (does not leak whether an email exists in the database)
+    return {
+        "status": "ok",
+        "simulated": True,
+        "message": (
+            "Password reset email flow is simulated in this prototype. "
+            "In production, configure an SMTP provider to send a signed reset link."
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Shared Student Skill Profile Sync Endpoints
+# ---------------------------------------------------------------------------
+@app.get("/api/profile/skills")
+async def get_skills(authorization: Optional[str] = Header(default=None)):
+    user = _require_user(authorization)
+    return {"skillProfile": load_skill_profile(int(user["id"]))}
+
+
+@app.put("/api/profile/skills")
+async def put_skills(payload: Dict[str, Any], authorization: Optional[str] = Header(default=None)):
+    user = _require_user(authorization)
+    save_skill_profile(int(user["id"]), payload)
+    return {"status": "saved"}
+
+
+# ---------------------------------------------------------------------------
+# Real-Time User State & Activity Log Persistence Endpoints
+# ---------------------------------------------------------------------------
+@app.get("/api/user/state")
+async def get_user_state_endpoint(authorization: Optional[str] = Header(default=None)):
+    user = _require_user(authorization)
+    uid = int(user["id"])
+    return {
+        "state": load_user_state(uid),
+        "activityLog": list_activity_events(uid, limit=500),
+    }
+
+
+@app.put("/api/user/state")
+async def put_user_state_endpoint(payload: Dict[str, Any], authorization: Optional[str] = Header(default=None)):
+    user = _require_user(authorization)
+    save_user_state(int(user["id"]), payload)
+    return {"status": "saved"}
+
+
+@app.post("/api/user/activity")
+async def post_user_activity_endpoint(payload: Dict[str, Any], authorization: Optional[str] = Header(default=None)):
+    user = _require_user(authorization)
+    saved = record_activity_event(int(user["id"]), payload)
+    return {"status": "recorded", "event": saved}
+
+
+@app.get("/api/user/analytics")
+async def get_user_analytics_endpoint(authorization: Optional[str] = Header(default=None)):
+    user = _require_user(authorization)
+    events = list_activity_events(int(user["id"]), limit=1000)
+    return {"events": events, "count": len(events)}
+
+
+@app.post("/api/user/reset")
+async def reset_user_data_endpoint(authorization: Optional[str] = Header(default=None)):
+    user = _require_user(authorization)
+    clear_user_data(int(user["id"]))
+    return {"status": "reset"}
+
+
+# ---------------------------------------------------------------------------
+# AI Mock Interview & Resume Parsing Endpoints
+# ---------------------------------------------------------------------------
+@app.post("/api/interview/resume-parse")
+async def resume_parse(file: UploadFile = File(...)):
+    raw = await file.read()
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large. Maximum size is 5 MB.")
+    try:
+        text = extract_text_from_upload(file.filename or "", raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    sections = build_resume_sections(text)
+    questions: List[str] = []
+    if sections["projects"]:
+        questions.append(f"Walk me through the architecture and biggest technical challenge in: {sections['projects'][0]}.")
+    if sections["skills"]:
+        top_skills = ", ".join(sections["skills"][:3])
+        questions.append(f"Which of these skills from your resume ({top_skills}) are you most confident in, and what tradeoffs have you hit?")
+    questions.append("If you rebuilt your top project today for 10x traffic, what would you change first?")
+
+    return {
+        "filename": file.filename,
+        "text": text,
+        "sections": sections,
+        "suggestedQuestions": questions,
+    }
+
+
+@app.post("/api/interview/evaluate")
+async def interview_evaluate(req: InterviewEvalRequest):
+    cfg = resolve_llm_config()
+    if not cfg["configured"]:
+        raise HTTPException(
+            status_code=503,
+            detail="LLM API key is not configured on backend/.env. Frontend will use local rubric evaluation.",
+        )
+    sys_prompt = build_interview_eval_system_prompt(
+        track=req.track,
+        role=req.role,
+        difficulty=req.difficulty,
+        topic=req.topic,
+        language=req.language,
+    )
+    user_content = f"Interview Question:\n{req.question}\n\nCandidate's Answer:\n{req.answer}"
+    raw = await asyncio.to_thread(_call_custom_llm_sync, cfg, sys_prompt, user_content, 1100)
+    parsed = extract_json_object(raw)
+    if not parsed:
+        raise HTTPException(status_code=502, detail="AI returned an unparseable evaluation format.")
+    parsed["provider"] = f"{cfg['provider']} • {cfg['model']}"
+    parsed["aiEvaluated"] = True
+    return parsed
+
+
+@app.post("/api/interview/gd-turn")
+async def interview_gd_turn(req: GdTurnRequest):
+    cfg = resolve_llm_config()
+    if not cfg["configured"]:
+        raise HTTPException(status_code=503, detail="LLM API key is not configured on backend/.env.")
+    sys_prompt = (
+        "Simulate 1 peer participant responding in a professional Group Discussion. "
+        "Choose either Maya (Optimist), Rohan (Realist), or Aarav (Synthesizer). "
+        "Return ONLY valid JSON: {\"sender\": \"Maya|Rohan|Aarav\", \"role\": \"short stance\", \"text\": \"2 concise sentences directly reacting to the candidate\"}. "
+    )
+    recent = "\n".join(f"{h.get('sender', 'Peer')}: {h.get('text', '')}" for h in req.history[-6:])
+    user_content = f"Topic: {req.topic}\nRecent transcript:\n{recent}\nCandidate just said: {req.userMessage}"
+    raw = await asyncio.to_thread(_call_custom_llm_sync, cfg, sys_prompt, user_content, 350)
+    parsed = extract_json_object(raw)
+    if not parsed or "text" not in parsed:
+        raise HTTPException(status_code=502, detail="AI returned an invalid GD response format.")
+    return parsed

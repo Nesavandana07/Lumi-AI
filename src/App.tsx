@@ -1,4 +1,6 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/AppShell';
 import { FloatingCompanion } from './components/FloatingCompanion';
@@ -11,6 +13,8 @@ import { ProgressPage } from './pages/ProgressPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { LoginPage } from './pages/LoginPage';
+import { SignupPage } from './pages/SignupPage';
 
 const PageRouter: React.FC = () => {
   const { activePage } = useApp();
@@ -37,7 +41,24 @@ const PageRouter: React.FC = () => {
   }
 };
 
-export function App() {
+const AuthGate: React.FC = () => {
+  const { user, loading, authView } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="glass-card rounded-3xl px-8 py-6 flex items-center gap-3 text-sm font-bold text-slate-700 dark:text-violet-100">
+          <Loader2 className="w-5 h-5 animate-spin text-violet-600" />
+          Loading Lumi AI…
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return authView === 'signup' ? <SignupPage /> : <LoginPage />;
+  }
+
   return (
     <AppProvider>
       <AppShell>
@@ -46,6 +67,14 @@ export function App() {
       <FloatingCompanion />
       <ToastHost />
     </AppProvider>
+  );
+};
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
   );
 }
 

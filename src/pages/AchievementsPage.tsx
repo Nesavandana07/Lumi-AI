@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Award, Code2, Crown, FileText, Flame, Lock, Mic, Sparkles, Trophy, Zap, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { LEADERBOARD_PEERS } from '../data/progressData';
 import { AchievementBadge } from '../types';
 import { RobotCompanion } from '../components/RobotCompanion';
 
@@ -63,8 +62,8 @@ export const AchievementsPage: React.FC = () => {
           </div>
           <div className="rounded-2xl bg-white/60 dark:bg-white/5 border border-violet-200/50 dark:border-white/10 px-5 py-3 text-center">
             <Trophy className="w-5 h-5 text-amber-500 mx-auto mb-1" />
-            <p className="text-lg font-extrabold text-slate-900 dark:text-white">#3</p>
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-violet-300/75">Rank</p>
+            <p className="text-lg font-extrabold text-slate-900 dark:text-white">{stats.xp.toLocaleString()}</p>
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-violet-300/75">XP</p>
           </div>
         </div>
       </section>
@@ -144,48 +143,32 @@ export const AchievementsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Peer Leaderboard */}
+        {/* Real Personal Milestone Summary */}
         <aside className="xl:col-span-4 glass-card rounded-3xl p-6 h-fit space-y-4">
           <div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Crown className="w-4 h-4 text-amber-500" /> Weekly Cohort Board
+              <Crown className="w-4 h-4 text-amber-500" /> Your Real Milestones
             </h3>
-            <p className="text-xs text-slate-500 dark:text-violet-300/75">Friendly momentum with active learners</p>
+            <p className="text-xs text-slate-500 dark:text-violet-300/75">
+              Calculated strictly from {profile.name.split(' ')[0]}’s recorded activity
+            </p>
           </div>
 
           <div className="space-y-2.5">
-            {LEADERBOARD_PEERS.map((peer) => (
+            {[
+              { label: 'Total XP Earned', value: stats.xp.toLocaleString() },
+              { label: 'Active Streak', value: `${stats.streak} day${stats.streak === 1 ? '' : 's'}` },
+              { label: 'Coding Score Avg', value: `${stats.codingScore}%` },
+              { label: 'Interview Readiness Avg', value: `${stats.interviewReadiness}%` },
+              { label: 'Interviews & Labs Logged', value: String(stats.interviewsCompleted) },
+              { label: 'Badges Unlocked', value: `${unlockedCount} / ${achievements.length}` },
+            ].map((row) => (
               <div
-                key={peer.rank}
-                className={`flex items-center justify-between gap-3 rounded-2xl p-3 border ${
-                  peer.isYou
-                    ? 'bg-gradient-to-r from-violet-600/15 to-blue-600/15 border-violet-500/45 shadow-sm'
-                    : 'bg-white/55 dark:bg-white/5 border-violet-200/40 dark:border-white/10'
-                }`}
+                key={row.label}
+                className="flex items-center justify-between gap-3 rounded-2xl p-3 border bg-white/55 dark:bg-white/5 border-violet-200/40 dark:border-white/10"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
-                      peer.rank === 1
-                        ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300'
-                        : 'bg-violet-500/12 text-violet-700 dark:text-violet-300'
-                    }`}
-                  >
-                    {peer.rank}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                      {peer.isYou ? `${profile.name.split(' ')[0]} (You)` : peer.name}
-                    </p>
-                    <p className="text-[10px] text-slate-500 dark:text-violet-300/75">{peer.role}</p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-xs font-extrabold text-violet-600 dark:text-violet-300">
-                    {(peer.isYou ? stats.xp : peer.xp).toLocaleString()} XP
-                  </p>
-                  <p className="text-[10px] text-amber-600 dark:text-amber-300 font-semibold">{peer.streak}d streak</p>
-                </div>
+                <span className="text-xs font-semibold text-slate-600 dark:text-violet-200/80">{row.label}</span>
+                <span className="text-xs font-extrabold text-violet-700 dark:text-violet-300">{row.value}</span>
               </div>
             ))}
           </div>

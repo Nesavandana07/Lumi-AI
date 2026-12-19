@@ -48,11 +48,14 @@ export const AptitudeModule: React.FC = () => {
   if (submitted) {
     const correct = APTITUDE_QUESTIONS.filter((q) => answers[q.id] === q.correctIndex).length;
     const pct = Math.round((correct / APTITUDE_QUESTIONS.length) * 100);
-    const cats = ['Quantitative', 'Logical', 'Verbal', 'Data Interpretation'] as const;
+    const cats = ['Quantitative', 'Logical', 'Verbal', 'Data Interpretation', 'Technical MCQ'] as const;
     const chartData = cats.map((cat) => {
       const qs = APTITUDE_QUESTIONS.filter((q) => q.category === cat);
       const ok = qs.filter((q) => answers[q.id] === q.correctIndex).length;
-      return { category: cat.split(' ')[0], accuracy: qs.length ? Math.round((ok / qs.length) * 100) : 0 };
+      return {
+        category: cat === 'Data Interpretation' ? 'Data' : cat === 'Technical MCQ' ? 'Tech' : cat,
+        accuracy: qs.length ? Math.round((ok / qs.length) * 100) : 0,
+      };
     });
 
     return (

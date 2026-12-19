@@ -120,7 +120,16 @@ function loadProgress(): MentorProgress {
 }
 
 export const LearnCodingPage: React.FC = () => {
-  const { settings, setRobotState, addXp, pushToast } = useApp();
+  const {
+    settings,
+    setRobotState,
+    recordLearningActivity,
+    pushToast,
+    mentorBridgeRequest,
+    clearMentorBridgeRequest,
+    markWeakTopicStatus,
+    addWeakTopic,
+  } = useApp();
 
   const [progress, setProgress] = useState<MentorProgress>(() => loadProgress());
   const language = progress.selectedLanguage;
@@ -191,6 +200,51 @@ export const LearnCodingPage: React.FC = () => {
     checkBackend();
   }, []);
 
+  // Consume weak-topic bridge request transferred from Mock Interview / Interview Room
+  useEffect(() => {
+    if (!mentorBridgeRequest) return;
+    const req = mentorBridgeRequest;
+    const targetLang = req.language || 'python';
+    const nextList = ROADMAPS_BY_LANGUAGE[targetLang];
+    const match =
+      nextList.find((t) => req.topic.toLowerCase().includes(t.title.toLowerCase())) ||
+      nextList.find((t) => t.title.toLowerCase().includes(req.topic.toLowerCase().split(' ')[0])) ||
+      nextList[0];
+
+    setProgress((prev) => {
+      const weak = new Set(prev.weakTopics);
+      weak.add(req.topic);
+      return {
+        ...prev,
+        selectedLanguage: targetLang,
+        weakTopics: Array.from(weak),
+      };
+    });
+    if (match) setSelectedTopicId(match.id);
+    if (req.codeExample) setCode(req.codeExample);
+    setActiveCenterTab('mentor');
+
+    const introContent =
+      `### Focus Topic from Your Interview: ${req.topic}\n\n` +
+      `${req.reason}\n\n` +
+      (req.explanation ? `**Quick Concept Recap:**\n${req.explanation}\n\n` : '') +
+      (req.codeExample ? `**Code Example (${LANGUAGE_META[targetLang].name}):**\n\`\`\`${targetLang}\n${req.codeExample}\n\`\`\`\n\n` : '') +
+      `I’ve loaded the snippet into your Code Workspace! Click **"Give me a practice question"** when you’re ready to reassess your understanding.`;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `bridge-${Date.now()}`,
+        role: 'assistant',
+        content: introContent,
+        mode: 'From Interview',
+        providerLabel: 'Shared Skill Profile',
+      },
+    ]);
+    setCharacter('explaining', `Let’s master "${req.topic}" together! Try the example, then practice a quick question.`);
+    clearMentorBridgeRequest();
+  }, [mentorBridgeRequest, clearMentorBridgeRequest]);
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, loading]);
@@ -226,7 +280,16 @@ export const LearnCodingPage: React.FC = () => {
         ? prev.completedTopicIds.filter((x) => x !== topicId)
         : [...prev.completedTopicIds, topicId];
       if (!done) {
-        addXp(50, `Completed ${topicTitle}`);
+        recordLearningActivity({
+          kind: 'lesson',
+          title: `Completed ${topicTitle}`,
+          detail: `${LANGUAGE_META[language].name} • ${level} track lesson`,
+          language,
+          score: 100,
+          xp: 50,
+          metadata: { topicId },
+        });
+        pushToast({ title: '+50 XP earned', message: `Completed ${topicTitle}`, tone: 'green' });
         setCharacter('happy', `Woohoo! "${topicTitle}" marked complete! (+50 XP)`);
       } else {
         setCharacter('idle', `Marked "${topicTitle}" back to in-progress.`);
@@ -326,10 +389,34 @@ export const LearnCodingPage: React.FC = () => {
         });
 
         if (isCorrect) {
-          addXp(40, `Correct practice answer on ${topic.title}`);
-          setCharacter('happy', 'Spot on! You nailed that practice question! (+40 XP)');
+          recordLearningActivity({
+            kind: 'exercise',
+            title: `Solved practice: ${topic.title}`,
+            detail: `${LANGUAGE_META[language].name} • Verified correct by AI Mentor`,
+            language,
+            score: 100,
+            xp: 40,
+          });
+          pushToast({ title: '+40 XP earned', message: `Correct practice answer on ${topic.title}`, tone: 'green' });
+          markWeakTopicStatus(topic.title, 'reassessed_passed');
+          setCharacter('happy', 'Spot on! You nailed that practice question and updated your skill profile! (+40 XP)');
           setActivePracticeQ(null);
         } else {
+          recordLearningActivity({
+            kind: 'exercise',
+            title: `Practiced: ${topic.title}`,
+            detail: `${LANGUAGE_META[language].name} • Needs another review`,
+            language,
+            score: 40,
+            xp: 10,
+          });
+          addWeakTopic({
+            topic: topic.title,
+            language,
+            source: 'coding_mentor',
+            severity: 'medium',
+            reason: `Needs additional practice after an incorrect attempt on ${topic.title}.`,
+          });
           setCharacter(
             'encouraging',
             'Close effort! Read my hint above and try again — I added this topic to your review list.',

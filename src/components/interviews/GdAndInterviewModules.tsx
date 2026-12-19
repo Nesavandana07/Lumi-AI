@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Send, Users, Lightbulb, Sparkles, Mic, Eye, CheckCircle2, RotateCcw } from 'lucide-react';
+import { Send, Users, Lightbulb, Sparkles, Mic, Eye, CheckCircle2, RotateCcw, ArrowRight, Code2, Loader2 } from 'lucide-react';
 import { BEHAVIORAL_PROMPTS, GD_TOPICS, HR_PROMPTS, TECHNICAL_PROMPTS } from '../../data/interviewData';
 import { evaluateAnswerText } from '../../utils/evaluators';
-import { AnswerEvaluation } from '../../types';
+import { evaluateInterviewWithAI, generateGdPeerReply } from '../../utils/interviewApi';
+import { AnswerEvaluation, WeakTopicEntry } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { ProgressRing } from '../ProgressRing';
 
@@ -70,29 +71,43 @@ export const GdModule: React.FC = () => {
     setReport(null);
   };
 
-  const sendPoint = (e: React.FormEvent) => {
+  const sendPoint = async (e: React.FormEvent) => {
     e.preventDefault();
     const msg = input.trim();
     if (!msg) return;
     setInput('');
     const yourMsg = { id: `u-${Date.now()}`, sender: 'You', role: 'Candidate', text: msg, isYou: true };
-    setMessages((prev) => [...prev, yourMsg]);
-    setRobotState('thinking', 'Interesting perspective! Let’s see how Rohan responds…');
+    const nextHist = [...messages, yourMsg];
+    setMessages(nextHist);
+    setRobotState('thinking', 'Interesting perspective! Let’s see how the panel responds…');
 
-    window.setTimeout(() => {
-      const peer = topic.peers[messages.length % topic.peers.length];
+    try {
+      const peer = await generateGdPeerReply(
+        topic.title,
+        msg,
+        nextHist.map((m) => ({ sender: m.sender, text: m.text })),
+      );
       setMessages((prev) => [
         ...prev,
-        {
-          id: `p-${Date.now()}`,
-          sender: peer.name,
-          role: peer.role,
-          text: `Building on your point — ${peer.message}`,
-          isYou: false,
-        },
+        { id: `p-${Date.now()}`, sender: peer.sender, role: peer.role, text: peer.text, isYou: false },
       ]);
-      setRobotState('happy', 'Great turn-taking! Try acknowledging a peer before adding data.');
-    }, 650);
+      setRobotState('happy', 'Great turn-taking! Try acknowledging a peer before adding evidence.');
+    } catch {
+      window.setTimeout(() => {
+        const peer = topic.peers[messages.length % topic.peers.length];
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `p-${Date.now()}`,
+            sender: peer.name,
+            role: peer.role,
+            text: `Building on your point — ${peer.message}`,
+            isYou: false,
+          },
+        ]);
+        setRobotState('happy', 'Great turn-taking! Try acknowledging a peer before adding data.');
+      }, 500);
+    }
   };
 
   const finishGd = () => {
@@ -189,20 +204,72 @@ export const GdModule: React.FC = () => {
 
 /* ---------------- 4. Technical Interview Drill ---------------- */
 export const TechnicalModule: React.FC = () => {
-  const { recordModuleScore, launchInterviewRoom, setRobotState } = useApp();
+  const { recordModuleScore, launchInterviewRoom, setRobotState, addWeakTopic, sendWeakTopicToMentor } = useApp();
   const [selectedId, setSelectedId] = useState(TECHNICAL_PROMPTS[0].id);
   const [answer, setAnswer] = useState('');
+  const [followUpAnswer, setFollowUpAnswer] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [showIdeal, setShowIdeal] = useState(false);
+  const [evaluating, setEvaluating] = useState(false);
   const [report, setReport] = useState<AnswerEvaluation | null>(null);
+  const [weakEntry, setWeakEntry] = useState<WeakTopicEntry | null>(null);
 
   const prompt = TECHNICAL_PROMPTS.find((p) => p.id === selectedId) || TECHNICAL_PROMPTS[0];
 
-  const handleEvaluate = () => {
-    const ev = evaluateAnswerText(answer, prompt.keywords, 'technical explanation');
+  const handleEvaluate = async () => {
+    if (!answer.trim()) return;
+    setEvaluating(true);
+    setRobotState('thinking', `Evaluating your ${prompt.topic} answer…`);
+
+    let ev: AnswerEvaluation;
+    try {
+      ev = await evaluateInterviewWithAI({
+        track: 'Technical',
+        role: 'Software Engineer',
+        difficulty: 'Intermediate',
+        topic: prompt.topic,
+        language: prompt.language,
+        question: prompt.question,
+        answer: followUpAnswer.trim() ? `${answer}\n\nFollow-up response:\n${followUpAnswer}` : answer,
+      });
+    } catch {
+      const local = evaluateAnswerText(answer, prompt.keywords, 'technical explanation');
+      ev = {
+        ...local,
+        followUpQuestion: prompt.followUpQuestion,
+        aiEvaluated: false,
+        detectedWeakTopic:
+          local.overall < 78
+            ? {
+                topic: prompt.mentorTopic,
+                language: prompt.language,
+                reason: `Your answer covered ${local.keywordsHit.length}/${prompt.keywords.length} key concepts for ${prompt.topic}.`,
+                codeExample: prompt.codeExample,
+              }
+            : null,
+      };
+    }
+
+    setEvaluating(false);
     setReport(ev);
     recordModuleScore('technical', ev.overall, `Technical Drill: ${prompt.topic}`);
-    setRobotState(ev.overall >= 78 ? 'celebrating' : 'encouraging', `Technical score: ${ev.overall}/100 (${ev.verdict}).`);
+
+    if (ev.detectedWeakTopic) {
+      const created = addWeakTopic({
+        topic: ev.detectedWeakTopic.topic,
+        language: ev.detectedWeakTopic.language,
+        source: 'technical_interview',
+        severity: ev.overall < 60 ? 'high' : 'medium',
+        reason: ev.detectedWeakTopic.reason,
+        explanation: prompt.idealAnswer,
+        codeExample: ev.detectedWeakTopic.codeExample || prompt.codeExample,
+      });
+      setWeakEntry(created);
+      setRobotState('confused', `I spotted a gap in "${created.topic}". Want me to send it to your Coding Mentor with a code example?`);
+    } else {
+      setWeakEntry(null);
+      setRobotState(ev.overall >= 78 ? 'happy' : 'encouraging', `Technical score: ${ev.overall}/100 (${ev.verdict}).`);
+    }
   };
 
   return (
@@ -215,9 +282,11 @@ export const TechnicalModule: React.FC = () => {
               onClick={() => {
                 setSelectedId(p.id);
                 setAnswer('');
+                setFollowUpAnswer('');
                 setShowHint(false);
                 setShowIdeal(false);
                 setReport(null);
+                setWeakEntry(null);
               }}
               className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition ${
                 p.id === selectedId
@@ -235,10 +304,25 @@ export const TechnicalModule: React.FC = () => {
         <textarea
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
-          rows={7}
-          placeholder="Outline architecture, tradeoffs, complexity, and edge cases…"
+          rows={6}
+          placeholder="Outline concepts, tradeoffs, complexity, and edge cases…"
           className="input-glass text-xs leading-relaxed"
         />
+
+        {report?.followUpQuestion && (
+          <div className="rounded-2xl bg-indigo-500/8 border border-indigo-400/30 p-3.5 space-y-2 animate-fade-in-up">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              Follow-Up Question Based on Your Answer
+            </p>
+            <p className="text-xs font-semibold text-slate-800 dark:text-white">{report.followUpQuestion}</p>
+            <input
+              value={followUpAnswer}
+              onChange={(e) => setFollowUpAnswer(e.target.value)}
+              placeholder="Answer the follow-up and click Re-Evaluate…"
+              className="input-glass !py-2 text-xs"
+            />
+          </div>
+        )}
 
         {showHint && (
           <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-amber-800 dark:text-amber-200">
@@ -246,8 +330,9 @@ export const TechnicalModule: React.FC = () => {
           </div>
         )}
         {showIdeal && (
-          <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3 text-xs text-slate-700 dark:text-emerald-100 leading-relaxed">
-            <strong>Benchmark Answer:</strong> {prompt.idealAnswer}
+          <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3 text-xs text-slate-700 dark:text-emerald-100 leading-relaxed space-y-2">
+            <p><strong>Benchmark Answer:</strong> {prompt.idealAnswer}</p>
+            <pre className="rounded-xl bg-slate-900 text-sky-100 p-2.5 text-[11px] font-mono overflow-x-auto">{prompt.codeExample}</pre>
           </div>
         )}
 
@@ -266,20 +351,40 @@ export const TechnicalModule: React.FC = () => {
               <Mic className="w-3.5 h-3.5" /> Voice Mode
             </button>
           </div>
-          <button onClick={handleEvaluate} disabled={!answer.trim()} className="btn-primary !text-xs">
-            <Sparkles className="w-3.5 h-3.5" /> Evaluate Answer
+          <button onClick={handleEvaluate} disabled={evaluating || !answer.trim()} className="btn-primary !text-xs">
+            {evaluating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            {evaluating ? 'Evaluating…' : report ? 'Re-Evaluate' : 'Evaluate Answer'}
           </button>
         </div>
       </div>
 
-      <div className="lg:col-span-5 glass-card rounded-3xl p-5">
+      <div className="lg:col-span-5 glass-card rounded-3xl p-5 space-y-4">
         {report ? (
-          <EvaluationCard report={report} />
+          <>
+            <EvaluationCard report={report} />
+            <p className="text-[10px] text-slate-500 dark:text-violet-300/70">
+              {report.aiEvaluated ? `Evaluated live via ${report.provider}` : 'Scored with local rubric mode (configure backend/.env for live AI grading).'}
+            </p>
+            {weakEntry && (
+              <div className="rounded-2xl bg-violet-600/10 border border-violet-500/35 p-4 space-y-2.5 animate-fade-in-up">
+                <p className="text-xs font-extrabold text-violet-700 dark:text-violet-200 flex items-center gap-1.5">
+                  <Code2 className="w-4 h-4" /> Weak Topic Detected: {weakEntry.topic}
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-violet-200/85">{weakEntry.reason}</p>
+                <button
+                  onClick={() => sendWeakTopicToMentor(weakEntry)}
+                  className="btn-primary w-full !py-2 !text-xs"
+                >
+                  Practice with Coding Mentor <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="py-12 text-center space-y-2">
             <p className="text-sm font-extrabold text-slate-900 dark:text-white">Technical Rubric Active</p>
             <p className="text-xs text-slate-500 dark:text-violet-300/75 max-w-xs mx-auto">
-              Lumi scans your response for CS depth, tradeoffs, core concepts, and clarity.
+              Covers Python, Java, DSA, OOP, DBMS, OS, Computer Networks, Projects &amp; Coding Challenges. Weak topics automatically bridge to your Coding Mentor.
             </p>
           </div>
         )}

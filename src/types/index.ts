@@ -10,15 +10,68 @@ export type NavPage =
 
 export type RobotExpression =
   | 'idle'
-  | 'talking'
+  | 'talking'     // speaking animation + speech text
   | 'greeting'
   | 'thinking'
+  | 'explaining'  // explanatory gesture/pose
   | 'happy'
   | 'confused'
-  | 'encouraging' // maps to correct.png (thumbs up)
-  | 'tryagain'    // maps to tryagain.png (sad/try again)
-  | 'celebrating' // maps to celebration.png
-  | 'farewell';   // maps to farewell.png
+  | 'encouraging' // supportive pose (correct.png)
+  | 'tryagain'    // try again pose (tryagain.png)
+  | 'interviewer' // professional interviewer presentation
+  | 'celebrating' // celebration.png
+  | 'farewell';   // farewell.png
+
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  college: string;
+  experienceLevel: Difficulty;
+  roleGoal: string;
+  isDemo: boolean;
+}
+
+export interface WeakTopicEntry {
+  id: string;
+  topic: string;
+  language: ProgrammingLanguage;
+  source: 'technical_interview' | 'interview_room' | 'coding_mentor' | 'aptitude';
+  severity: 'high' | 'medium' | 'low';
+  reason: string;
+  codeExample?: string;
+  explanation?: string;
+  detectedAt: string;
+  status: 'needs_review' | 'practicing' | 'reassessed_passed';
+}
+
+export interface CompletedLearningTask {
+  id: string;
+  title: string;
+  category: 'coding' | 'interview' | 'aptitude' | 'resume' | 'gd';
+  language?: ProgrammingLanguage;
+  score?: number;
+  completedAt: string;
+}
+
+export interface SharedSkillProfile {
+  programmingProficiency: number; // 0-100
+  technicalKnowledge: number;     // 0-100
+  aptitudePerformance: number;    // 0-100
+  communicationSkills: number;    // 0-100
+  interviewPerformance: number;   // 0-100
+  weakTopics: WeakTopicEntry[];
+  completedLearningTasks: CompletedLearningTask[];
+}
+
+export interface MentorBridgeRequest {
+  weakTopicId: string;
+  topic: string;
+  language: ProgrammingLanguage;
+  reason: string;
+  explanation?: string;
+  codeExample?: string;
+}
 
 export type ProgrammingLanguage = 'python' | 'java' | 'c' | 'cpp' | 'javascript';
 
@@ -85,6 +138,30 @@ export interface ActivityItem {
   score?: string;
 }
 
+export type ActivityEventKind =
+  | 'lesson'
+  | 'exercise'
+  | 'coding_practice'
+  | 'interview'
+  | 'aptitude'
+  | 'resume'
+  | 'gd'
+  | 'goal'
+  | 'badge';
+
+export interface ActivityEvent {
+  id: string;
+  timestampMs: number;
+  dateKey: string; // YYYY-MM-DD in local time
+  kind: ActivityEventKind;
+  title: string;
+  detail: string;
+  language?: string;
+  score?: number | null;
+  xp: number;
+  metadata?: Record<string, string | number | boolean>;
+}
+
 export interface TestCase {
   id: string;
   label: string;
@@ -134,7 +211,9 @@ export interface InterviewRoomConfig {
 export interface AnswerEvaluation {
   overall: number;
   technical: number;
+  accuracy?: number;
   communication: number;
+  problemSolving?: number;
   confidence: number;
   structure: number;
   strengths: string[];
@@ -143,6 +222,24 @@ export interface AnswerEvaluation {
   keywordsMissed: string[];
   fillerCount: number;
   verdict: string;
+  characterState?: RobotExpression;
+  interviewerReply?: string;
+  followUpQuestion?: string;
+  nextDifficulty?: Difficulty;
+  scoreRationale?: {
+    technical: string;
+    accuracy: string;
+    communication: string;
+    problemSolving: string;
+  };
+  detectedWeakTopic?: {
+    topic: string;
+    language: ProgrammingLanguage;
+    reason: string;
+    codeExample?: string;
+  } | null;
+  aiEvaluated?: boolean;
+  provider?: string;
 }
 
 export interface UserStats {

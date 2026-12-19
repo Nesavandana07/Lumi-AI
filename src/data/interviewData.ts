@@ -156,7 +156,7 @@ React, TypeScript, JavaScript, Python, Node.js, SQL, PostgreSQL, Docker, Git, RE
 
 export interface AptitudeQuestion {
   id: string;
-  category: 'Quantitative' | 'Logical' | 'Verbal' | 'Data Interpretation';
+  category: 'Quantitative' | 'Logical' | 'Verbal' | 'Data Interpretation' | 'Technical MCQ';
   question: string;
   options: string[];
   correctIndex: number;
@@ -233,6 +233,38 @@ export const APTITUDE_QUESTIONS: AptitudeQuestion[] = [
     correctIndex: 1,
     explanation: 'Pragmatic means dealing with problems sensibly and practically based on real conditions.',
   },
+  {
+    id: 'q9',
+    category: 'Technical MCQ',
+    question: 'What is the average time complexity of searching for a key in a well-sized hash table?',
+    options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+    correctIndex: 0,
+    explanation: 'With a good hash function and low load factor, hash table lookup takes constant O(1) average time.',
+  },
+  {
+    id: 'q10',
+    category: 'Technical MCQ',
+    question: 'Which HTTP status code indicates a resource was successfully created on the server?',
+    options: ['200 OK', '201 Created', '204 No Content', '302 Found'],
+    correctIndex: 1,
+    explanation: '201 Created indicates that a request succeeded and resulted in one or more new resources being created.',
+  },
+  {
+    id: 'q11',
+    category: 'Technical MCQ',
+    question: 'In Python, which keyword is used to call a method from a parent (super) class?',
+    options: ['this()', 'parent()', 'super()', 'base()'],
+    correctIndex: 2,
+    explanation: '`super()` returns a proxy object to delegate method calls to a parent or sibling class in the MRO.',
+  },
+  {
+    id: 'q12',
+    category: 'Technical MCQ',
+    question: 'Which scheduling algorithm can cause starvation for long-running processes?',
+    options: ['Round Robin', 'FIFO', 'Shortest Job First (SJF)', 'Multilevel Queue with Aging'],
+    correctIndex: 2,
+    explanation: 'In SJF, continuous arrival of shorter jobs can indefinitely delay longer jobs (starvation).',
+  },
 ];
 
 export const GD_TOPICS = [
@@ -270,58 +302,143 @@ export const GD_TOPICS = [
 
 export interface TechnicalPrompt {
   id: string;
-  topic: 'DSA' | 'System Design' | 'DBMS' | 'OOP' | 'Web & APIs';
+  topic:
+    | 'Python'
+    | 'Java'
+    | 'DSA'
+    | 'OOP'
+    | 'DBMS'
+    | 'Operating Systems'
+    | 'Computer Networks'
+    | 'Projects'
+    | 'Coding Challenge';
+  mentorTopic: string;
+  language: 'python' | 'java' | 'cpp' | 'c' | 'javascript';
   question: string;
   hint: string;
   keywords: string[];
   idealAnswer: string;
+  followUpQuestion: string;
+  codeExample: string;
 }
 
 export const TECHNICAL_PROMPTS: TechnicalPrompt[] = [
   {
+    id: 'tech-py-inh',
+    topic: 'Python',
+    mentorTopic: 'OOP',
+    language: 'python',
+    question: 'Explain inheritance in Python, how `super()` works, and what Method Resolution Order (MRO) solves.',
+    hint: 'Mention single vs multiple inheritance, reusing parent __init__, and C3 linearization.',
+    keywords: ['super', 'parent', 'child', 'mro', 'override', 'reuse', 'multiple', 'class', 'init'],
+    idealAnswer:
+      'Inheritance lets a subclass reuse and extend attributes/methods of a parent class. `super()` delegates calls to the next class in the Method Resolution Order (MRO), which Python computes using C3 linearization to resolve diamond/multiple inheritance consistently.',
+    followUpQuestion: 'What problem occurs if two parent classes define the same method name, and how can you inspect Python’s MRO?',
+    codeExample: `class Animal:\n    def __init__(self, name):\n        self.name = name\n\n    def speak(self):\n        return f"{self.name} makes a sound"\n\nclass Dog(Animal):\n    def __init__(self, name, breed):\n        super().__init__(name)\n        self.breed = breed\n\n    def speak(self):\n        return f"{self.name} barks!"\n\nprint(Dog("Lumi", "Husky").speak())\nprint(Dog.__mro__)`,
+  },
+  {
+    id: 'tech-java',
+    topic: 'Java',
+    mentorTopic: 'OOP',
+    language: 'java',
+    question: 'Compare an abstract class vs. an interface in Java. When would you choose one over the other?',
+    hint: 'Think about state (fields), constructors, multiple inheritance of type, and default methods.',
+    keywords: ['abstract', 'interface', 'multiple', 'constructor', 'state', 'default', 'extends', 'implements'],
+    idealAnswer:
+      'An abstract class shares state, constructors, and partial implementation across closely related classes (single inheritance via `extends`). An interface defines a behavioral contract supporting multiple inheritance of type (`implements`), with default/static methods since Java 8.',
+    followUpQuestion: 'Can an abstract class implement an interface in Java without implementing all of its methods?',
+    codeExample: `interface Flyable {\n    void fly();\n}\n\nabstract class Bird {\n    String name;\n    Bird(String name) { this.name = name; }\n}\n\nclass Eagle extends Bird implements Flyable {\n    Eagle(String name) { super(name); }\n    public void fly() { System.out.println(name + " soars!"); }\n}`,
+  },
+  {
     id: 'tech-1',
     topic: 'DSA',
+    mentorTopic: 'Hash Maps',
+    language: 'python',
     question: 'Explain the difference between Hash Map collision handling via chaining vs. open addressing.',
     hint: 'Think about memory layout, cache locality, and what happens under high load factors.',
     keywords: ['bucket', 'linked list', 'probing', 'load factor', 'cache', 'resize', 'o(1)', 'collision'],
     idealAnswer:
       'Separate chaining stores a linked list or tree at each bucket, tolerating high load factors gracefully with extra pointer allocations. Open addressing keeps all entries inside one flat array using linear/quadratic probing or double hashing, yielding superior CPU cache locality but degrading sharply past ~0.7 load factor, requiring resizing and tombstone markers on deletes.',
-  },
-  {
-    id: 'tech-2',
-    topic: 'System Design',
-    question: 'How would you design a scalable URL shortener handling 10,000 reads/second?',
-    hint: 'Cover ID generation (Base62), read-heavy caching, database sharding, and HTTP redirect status codes.',
-    keywords: ['base62', 'cache', 'redis', 'database', 'sharding', '301', '302', 'load balancer', 'ttl'],
-    idealAnswer:
-      'Generate unique 7-character Base62 codes via distributed counters/Snowflake IDs. Place a CDN/load balancer in front of stateless redirect servers backed by a Redis cache (80/20 read skew fits nicely in RAM) and a sharded NoSQL or PostgreSQL store. Use HTTP 302 if analytics tracking is required, or 301 for maximum browser caching.',
-  },
-  {
-    id: 'tech-3',
-    topic: 'DBMS',
-    question: 'What are ACID properties in relational databases and why is Isolation nuanced?',
-    hint: 'Name all four letters and mention phantom reads or isolation levels like Read Committed vs Serializable.',
-    keywords: ['atomicity', 'consistency', 'isolation', 'durability', 'transaction', 'dirty read', 'serializable', 'wal'],
-    idealAnswer:
-      'Atomicity guarantees all-or-nothing transactions, Consistency enforces schema/business invariants, Isolation prevents concurrent transactions from corrupting each other, and Durability persists committed writes (e.g., via Write-Ahead Logs). Isolation involves performance tradeoffs across Read Uncommitted, Read Committed, Repeatable Read, and Serializable to balance anomalies like dirty/phantom reads against lock contention.',
-  },
-  {
-    id: 'tech-4',
-    topic: 'Web & APIs',
-    question: 'Compare REST vs. GraphQL for a dashboard serving web and mobile clients.',
-    hint: 'Consider over-fetching, under-fetching, HTTP caching, and schema evolution.',
-    keywords: ['over-fetching', 'under-fetching', 'cache', 'endpoint', 'schema', 'versioning', 'query', 'n+1'],
-    idealAnswer:
-      'REST exposes resource URLs with standard HTTP verbs and effortless CDN/browser caching, ideal for stable APIs. GraphQL uses a single typed schema allowing mobile clients to request exact fields, eliminating over-fetching/under-fetching across nested data—at the cost of more complex caching and N+1 resolver tuning via DataLoaders.',
+    followUpQuestion: 'Why does deleting a key in linear probing require a tombstone marker instead of simply clearing the slot?',
+    codeExample: `# Python dict uses open addressing under the hood\nseen = {}\nnums = [2, 7, 11, 15]\ntarget = 9\nfor i, n in enumerate(nums):\n    if target - n in seen:\n        print([seen[target - n], i])\n    seen[n] = i`,
   },
   {
     id: 'tech-5',
     topic: 'OOP',
+    mentorTopic: 'OOP',
+    language: 'python',
     question: 'Why do senior engineers favor composition over inheritance?',
     hint: 'Think about tight coupling, fragile base class problems, and runtime flexibility.',
     keywords: ['coupling', 'flexible', 'interface', 'reuse', 'fragile', 'dependency', 'test', 'behavior'],
     idealAnswer:
       'Deep inheritance hierarchies create tight coupling and the fragile base class problem where parent changes break subclasses unexpectedly. Composition assembles small, single-responsibility interfaces via dependency injection, allowing behavior swaps at runtime and cleaner unit testing.',
+    followUpQuestion: 'Give a concrete example where inheritance genuinely makes more sense than composition.',
+    codeExample: `class Engine:\n    def start(self): return "Engine started"\n\nclass Car:\n    def __init__(self, engine):\n        self.engine = engine  # Composition\n    def drive(self): return self.engine.start() + " -> Driving!"\n\nprint(Car(Engine()).drive())`,
+  },
+  {
+    id: 'tech-3',
+    topic: 'DBMS',
+    mentorTopic: 'SQL & Indexing',
+    language: 'python',
+    question: 'What are ACID properties in relational databases and why is Isolation nuanced?',
+    hint: 'Name all four letters and mention phantom reads or isolation levels like Read Committed vs Serializable.',
+    keywords: ['atomicity', 'consistency', 'isolation', 'durability', 'transaction', 'dirty read', 'serializable', 'wal'],
+    idealAnswer:
+      'Atomicity guarantees all-or-nothing transactions, Consistency enforces schema/business invariants, Isolation prevents concurrent transactions from corrupting each other, and Durability persists committed writes (e.g., via Write-Ahead Logs). Isolation involves performance tradeoffs across Read Uncommitted, Read Committed, Repeatable Read, and Serializable.',
+    followUpQuestion: 'Which isolation anomaly can still occur under Read Committed, and how do databases fix it?',
+    codeExample: `-- Example transaction pattern\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nUPDATE accounts SET balance = balance + 100 WHERE id = 2;\nCOMMIT;`,
+  },
+  {
+    id: 'tech-os',
+    topic: 'Operating Systems',
+    mentorTopic: 'Processes & Threads',
+    language: 'cpp',
+    question: 'Explain the difference between a process and a thread, and name the four Coffman conditions for deadlock.',
+    hint: 'Compare memory isolation, context switching cost, and mutual exclusion/hold-and-wait/no-preemption/circular wait.',
+    keywords: ['memory', 'address space', 'context switch', 'deadlock', 'mutual exclusion', 'circular', 'hold and wait', 'preemption'],
+    idealAnswer:
+      'Processes have isolated virtual address spaces, making them safer but heavier to context-switch. Threads share the same heap and resources within a process, enabling fast communication but requiring synchronization. Deadlocks require Mutual Exclusion, Hold and Wait, No Preemption, and Circular Wait.',
+    followUpQuestion: 'If you could break just one deadlock condition in production code, which one is easiest to enforce?',
+    codeExample: `// Lock ordering prevents Circular Wait\n// Always acquire mutex A before mutex B in every thread.`,
+  },
+  {
+    id: 'tech-cn',
+    topic: 'Computer Networks',
+    mentorTopic: 'HTTP & TCP',
+    language: 'javascript',
+    question: 'Walk through what happens from the moment you type a URL into a browser until the page renders.',
+    hint: 'Cover DNS lookup, TCP 3-way handshake, TLS handshake, HTTP request/response, and DOM rendering.',
+    keywords: ['dns', 'tcp', 'handshake', 'tls', 'http', 'response', 'dom', 'cache', 'syn'],
+    idealAnswer:
+      'The browser checks caches, resolves the hostname via DNS to an IP, opens a TCP connection (SYN, SYN-ACK, ACK), negotiates TLS encryption for HTTPS, sends an HTTP request, receives the response, and parses HTML/CSS/JS to build the DOM, CSSOM, and render tree.',
+    followUpQuestion: 'Why does HTTP/3 switch from TCP to QUIC (UDP) for faster page loads?',
+    codeExample: `// Checking response timing in JS\nconst t0 = performance.now();\nawait fetch('/api/health');\nconsole.log('RTT ms:', Math.round(performance.now() - t0));`,
+  },
+  {
+    id: 'tech-proj',
+    topic: 'Projects',
+    mentorTopic: 'Architecture',
+    language: 'python',
+    question: 'Pick your strongest technical project: what architectural decision are you most proud of, and what bottleneck did you solve?',
+    hint: 'Describe the constraint, alternatives considered, why you chose your design, and a measurable outcome.',
+    keywords: ['architecture', 'tradeoff', 'bottleneck', 'latency', 'users', 'scale', 'metric', 'testing'],
+    idealAnswer:
+      'A strong answer names the exact problem constraint, compares two architectural options, explains the tradeoff chosen, quantifies the impact (e.g., latency reduced, reliability raised), and mentions what you would improve next.',
+    followUpQuestion: 'If traffic suddenly grew 10x tomorrow, which component of your project would break first?',
+    codeExample: `# Tip: Measure before optimizing\nimport time\nstart = time.perf_counter()\n# run target function\nelapsed_ms = (time.perf_counter() - start) * 1000\nprint(f"Took {elapsed_ms:.2f} ms")`,
+  },
+  {
+    id: 'tech-code',
+    topic: 'Coding Challenge',
+    mentorTopic: 'Arrays & Hashing',
+    language: 'python',
+    question: 'Describe how you would write a function that returns True if a list contains duplicates, and analyze both time & space complexity.',
+    hint: 'Compare sorting vs. using a hash set.',
+    keywords: ['set', 'o(n)', 'sort', 'o(n log n)', 'space', 'hash', 'duplicate', 'early exit'],
+    idealAnswer:
+      'Iterate once using a `set` to track seen items; return True immediately on collision. Time is O(n) and extra space is O(n). Alternatively, sort in-place and scan adjacent elements for O(n log n) time and O(1) extra space.',
+    followUpQuestion: 'How would your solution change if the input were a huge stream that does not fit in memory?',
+    codeExample: `def has_duplicate(nums):\n    seen = set()\n    for n in nums:\n        if n in seen:\n            return True\n        seen.add(n)\n    return False\n\nprint(has_duplicate([1, 2, 3, 2]))  # True`,
   },
 ];
 
@@ -350,6 +467,12 @@ export const BEHAVIORAL_PROMPTS = [
     prompt: 'Give an example of improving a process or unblocking a project even though it was not officially your job.',
     competency: 'Leadership Initiative',
   },
+  {
+    id: 'beh-5',
+    title: 'High-Stakes Decision Making',
+    prompt: 'Describe a tough decision you made with limited data. How did you evaluate options and measure the outcome?',
+    competency: 'Decision Making & Problem Solving',
+  },
 ];
 
 export const HR_PROMPTS = [
@@ -362,69 +485,112 @@ export const HR_PROMPTS = [
   },
   {
     id: 'hr-2',
-    question: 'What is one genuine weakness you are actively improving?',
-    targetKeywords: ['improve', 'feedback', 'practice', 'now', 'result', 'progress', 'balance'],
+    question: 'Why should we hire you for this role?',
+    targetKeywords: ['value', 'build', 'learn', 'team', 'impact', 'ownership', 'skill'],
     sample:
-      'Earlier I tried perfecting code details before sharing drafts, which occasionally delayed feedback. After mentor feedback, I started posting small RFCs and early PRs within the first day. That habit cut rework nearly in half and improved alignment across my team.',
+      'I combine strong CS fundamentals with practical product execution—shipping end-to-end features quickly while caring about reliability, clean code, and user feedback. I ramp up fast on new stacks and collaborate openly across teams.',
   },
   {
     id: 'hr-3',
-    question: 'Where do you see yourself in three years, and why our company?',
-    targetKeywords: ['grow', 'scale', 'ownership', 'mentor', 'product', 'mission', 'impact'],
+    question: 'Why do you want to join our company?',
+    targetKeywords: ['mission', 'product', 'users', 'impact', 'culture', 'learn', 'team'],
     sample:
-      'In three years I aim to grow into a strong engineer who owns end-to-end systems, mentors newer teammates, and drives measurable user impact. Your focus on reliable, human-centered AI aligns directly with the products I love building.',
+      'Your mission to build thoughtful, reliable AI tools closely matches the kind of software I enjoy engineering. I’m excited by your focus on real user outcomes, rapid iteration, and strong engineering mentorship.',
   },
   {
     id: 'hr-4',
-    question: 'How do you handle salary expectations for this role?',
-    targetKeywords: ['research', 'market', 'range', 'value', 'flexible', 'total', 'growth'],
+    question: 'What are your greatest strengths and one weakness you are actively improving?',
+    targetKeywords: ['strength', 'improve', 'feedback', 'practice', 'now', 'result', 'progress'],
     sample:
-      'Based on my market research for similar roles and the scope of impact here, I am looking for a competitive total compensation package aligned with your engineering band. I am flexible and excited to focus on overall growth and finding the right mutual fit first.',
+      'My biggest strength is breaking ambiguous technical problems into clear, testable steps. One weakness I’ve been improving is sharing drafts earlier rather than over-polishing solo—I now post small RFCs early, which cut rework significantly.',
+  },
+  {
+    id: 'hr-5',
+    question: 'What are your short-term and long-term career goals?',
+    targetKeywords: ['grow', 'scale', 'ownership', 'mentor', 'product', 'impact', 'learn'],
+    sample:
+      'In the short term, I want to become a dependable engineer owning features end to end and mastering production systems. Over three to five years, I aim to grow into a technical lead who shapes architecture and mentors newer engineers.',
+  },
+  {
+    id: 'hr-6',
+    question: 'How do you approach relocation flexibility and salary expectations?',
+    targetKeywords: ['research', 'market', 'range', 'flexible', 'relocate', 'total', 'growth'],
+    sample:
+      'I am open to discussing relocation or hybrid arrangements depending on team needs. For compensation, based on market research and the scope of this role, I am looking for a competitive package within your engineering band and value long-term growth and fit.',
   },
 ];
 
 export interface LiveInterviewQuestion {
   id: string;
   track: 'Technical' | 'Behavioral' | 'HR';
+  topic: string;
+  language?: 'python' | 'java' | 'cpp' | 'c' | 'javascript';
   question: string;
   keywords: string[];
   tip: string;
+  followUp: string;
+  codeExample?: string;
 }
 
 export const LIVE_ROOM_QUESTIONS: LiveInterviewQuestion[] = [
   {
     id: 'lr-1',
     track: 'HR',
-    question: 'Welcome! To kick off our session, walk me through your background and one project you are most proud of.',
+    topic: 'Introduction',
+    question: 'Welcome! I’m Lumi, your AI interviewer today. To kick things off, tell me about yourself and one project you’re most proud of.',
     keywords: ['built', 'users', 'impact', 'stack', 'team', 'result', 'learned', 'performance'],
     tip: 'Use Present → Past → Future in under 90 seconds with one measurable metric.',
+    followUp: 'What was the single hardest bug or design tradeoff you hit during that project?',
+  },
+  {
+    id: 'lr-py-inh',
+    track: 'Technical',
+    topic: 'Python Inheritance',
+    language: 'python',
+    question: 'How does inheritance work in Python, and why is `super()` important when overriding `__init__`?',
+    keywords: ['super', 'parent', 'child', 'class', 'mro', 'override', 'reuse', 'init'],
+    tip: 'Explain parent/child class reuse, calling `super().__init__()`, and multiple inheritance/MRO.',
+    followUp: 'How would you decide between using inheritance vs. composition for a Vehicle and Engine class?',
+    codeExample: `class Animal:\n    def __init__(self, name):\n        self.name = name\n    def speak(self):\n        return f"{self.name} makes a sound"\n\nclass Dog(Animal):\n    def __init__(self, name, breed):\n        super().__init__(name)\n        self.breed = breed\n    def speak(self):\n        return f"{self.name} barks!"\n\nprint(Dog("Lumi", "Husky").speak())`,
   },
   {
     id: 'lr-2',
     track: 'Technical',
+    topic: 'API Performance',
+    language: 'python',
     question: 'Suppose our dashboard API takes 3 seconds to load. How would you diagnose and optimize it end to end?',
     keywords: ['index', 'cache', 'redis', 'query', 'latency', 'profile', 'pagination', 'cdn', 'n+1'],
     tip: 'Measure first (APM/tracing), check DB queries & indexes, add caching, and optimize payloads.',
+    followUp: 'How would you ensure your Redis cache never serves stale user data after an update?',
+    codeExample: `# Simple in-memory cache illustration\ncache = {}\ndef get_user_stats(user_id):\n    if user_id in cache:\n        return cache[user_id]\n    data = {"score": 92}  # imagine slow DB query\n    cache[user_id] = data\n    return data`,
   },
   {
     id: 'lr-3',
     track: 'Behavioral',
+    topic: 'Team Conflict',
     question: 'Tell me about a time you disagreed with a teammate about a technical approach. How did you resolve it?',
     keywords: ['situation', 'listened', 'data', 'tradeoff', 'prototype', 'agreed', 'outcome', 'team'],
     tip: 'Keep it blame-free, emphasize objective tradeoffs and shared team outcomes.',
+    followUp: 'Looking back, is there anything you would do earlier to align the team faster?',
   },
   {
     id: 'lr-4',
     track: 'Technical',
+    topic: 'SQL vs NoSQL',
+    language: 'python',
     question: 'Explain how you decide between a SQL relational database and a NoSQL document store for a new product.',
     keywords: ['acid', 'schema', 'joins', 'scale', 'transactions', 'consistency', 'flexibility', 'query'],
     tip: 'Highlight structured relations/transactions (SQL) vs. flexible schema/horizontal write scale (NoSQL).',
+    followUp: 'How do database indexes speed up reads, and what cost do they add to writes?',
+    codeExample: `-- Index speeds up lookups on email\nCREATE INDEX idx_users_email ON users(email);\nSELECT id, name FROM users WHERE email = 'lumi@example.com';`,
   },
   {
     id: 'lr-5',
     track: 'HR',
+    topic: 'Company Fit',
     question: 'Why are you excited to join a fast-moving AI product team, and what questions do you have for us?',
     keywords: ['mission', 'users', 'ship', 'feedback', 'learn', 'culture', 'impact', 'roadmap'],
     tip: 'Tie your excitement to specific engineering challenges and close with thoughtful questions.',
+    followUp: 'How do you handle shifting priorities when product requirements evolve mid-sprint?',
   },
 ];

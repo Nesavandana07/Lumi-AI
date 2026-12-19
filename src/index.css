@@ -191,4 +191,47 @@
   .eq-bar:nth-child(5) { animation-delay: 0.48s; }
   .eq-bar:nth-child(6) { animation-delay: 0.18s; }
   .eq-bar:nth-child(7) { animation-delay: 0.30s; }
+
+  /* State-driven Lumi robot animations (CSS only, preserving original pose PNGs) */
+  @keyframes lumi-think {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-5px) rotate(2deg); }
+  }
+  @keyframes lumi-talk {
+    0%, 100% { transform: translateY(0) scale(1); }
+    25% { transform: translateY(-3px) scale(1.025); }
+    50% { transform: translateY(0) scale(0.99); }
+    75% { transform: translateY(-2px) scale(1.02); }
+  }
+  @keyframes lumi-happy {
+    0%, 100% { transform: translateY(0) scale(1); }
+    40% { transform: translateY(-8px) scale(1.04); }
+    65% { transform: translateY(-2px) scale(0.98); }
+  }
+  @keyframes lumi-confused {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-4deg); }
+    75% { transform: rotate(4deg); }
+  }
+  @keyframes lumi-explain {
+    0%, 100% { transform: translateX(0) translateY(0); }
+    35% { transform: translateX(3px) translateY(-4px); }
+    70% { transform: translateX(-2px) translateY(-2px); }
+  }
+  @keyframes lumi-encourage {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.035); }
+  }
+  @keyframes lumi-interviewer {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+
+  .animate-lumi-think { animation: lumi-think 2.4s ease-in-out infinite; }
+  .animate-lumi-talk { animation: lumi-talk 0.65s ease-in-out infinite; }
+  .animate-lumi-happy { animation: lumi-happy 1.1s ease-in-out infinite; }
+  .animate-lumi-confused { animation: lumi-confused 1.8s ease-in-out infinite; }
+  .animate-lumi-explain { animation: lumi-explain 2.8s ease-in-out infinite; }
+  .animate-lumi-encourage { animation: lumi-encourage 2s ease-in-out infinite; }
+  .animate-lumi-interviewer { animation: lumi-interviewer 3.6s ease-in-out infinite; }
 }

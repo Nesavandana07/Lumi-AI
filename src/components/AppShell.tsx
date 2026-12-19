@@ -10,7 +10,6 @@ import {
   Moon,
   Sun,
   Flame,
-  Sparkles,
   Bell,
   Search,
   Menu,
@@ -18,8 +17,11 @@ import {
   Mic,
   ChevronLeft,
   ChevronRight,
+  LogOut,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { LumiLogo } from './LumiLogo';
 import { NavPage } from '../types';
 
 const NAV_ITEMS: { id: NavPage; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -46,6 +48,7 @@ const PAGE_TITLES: Record<NavPage, { title: string; subtitle: string }> = {
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { activePage, setActivePage, launchInterviewRoom, isDark, toggleDarkMode, stats, profile, activities } =
     useApp();
+  const { logout, authMode } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -80,19 +83,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {/* Brand */}
         <div className="h-20 flex items-center justify-between px-5 border-b border-violet-200/40 dark:border-white/10">
           <button onClick={() => handleNav('dashboard')} className="flex items-center gap-3 overflow-hidden">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-glow">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            {!collapsed && (
-              <div className="text-left leading-tight">
-                <span className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  Lumi <span className="gradient-text">AI</span>
-                </span>
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-violet-600 dark:text-violet-300">
-                  Future Studio
-                </p>
-              </div>
-            )}
+            <LumiLogo size="md" showText={!collapsed} subtitle="Future Studio" />
           </button>
           <button
             onClick={() => setCollapsed((c) => !c)}
@@ -156,6 +147,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </div>
             </div>
           )}
+
+          <button
+            onClick={logout}
+            title="Logout"
+            className={`mt-2.5 w-full flex items-center justify-center gap-2 rounded-2xl py-2 text-xs font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 transition ${
+              collapsed ? 'px-0' : 'px-3'
+            }`}
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!collapsed && <span>Logout</span>}
+          </button>
         </div>
       </aside>
 
@@ -165,14 +167,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
           <aside className="relative z-10 w-72 max-w-[82vw] h-full glass-card rounded-none p-5 flex flex-col animate-fade-in-up">
             <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white">
-                  <Sparkles className="h-5 w-5" />
-                </div>
-                <span className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Lumi <span className="gradient-text">AI</span>
-                </span>
-              </div>
+              <LumiLogo size="sm" subtitle="Future Studio" />
               <button onClick={() => setMobileMenuOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:bg-violet-500/10">
                 <X className="w-5 h-5" />
               </button>
@@ -205,6 +200,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             >
               <Mic className="w-4 h-4" /> AI Interview Room
             </button>
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                logout();
+              }}
+              className="mt-2 w-full flex items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-bold text-rose-600 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/15 transition"
+            >
+              <LogOut className="w-4 h-4" /> Logout
+            </button>
           </aside>
         </div>
       )}
@@ -221,10 +225,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             >
               <Menu className="w-5 h-5" />
             </button>
+            <div className="lg:hidden shrink-0">
+              <LumiLogo size="sm" showText={false} />
+            </div>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
-                {PAGE_TITLES[activePage].title}
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+                  {PAGE_TITLES[activePage].title}
+                </h1>
+                {authMode === 'demo' && (
+                  <span className="hidden sm:inline-flex items-center rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                    Demo Mode
+                  </span>
+                )}
+              </div>
               <p className="hidden sm:block text-xs font-medium text-slate-500 dark:text-violet-300/80 truncate">
                 {PAGE_TITLES[activePage].subtitle}
               </p>
