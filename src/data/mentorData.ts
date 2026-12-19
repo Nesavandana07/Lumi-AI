@@ -79,7 +79,7 @@ export const PYTHON_ROADMAP: RoadmapTopic[] = [
     level: 'Intermediate',
     duration: '30 min',
     summary: 'Choose the right Python collection for ordered, unique, or key-value data.',
-    starterCode: `# Collections\nskills = ["Python", "SQL", "AI"]\npoint = (10, 20)\nunique_tags = {"code", "ai", "code"}\nprofile = {"name": "Lumi", "level": "Intermediate"}\n\nprint("Skills:", skills)\nprint("Unique tags:", unique_tags)\nprint("Name:", profile["name"])`,
+    starterCode: `# Collections\nskills = ["Python", "SQL", "AI"]\npoint = (10, 20)\nunique_tags = {"code", "ai", "code"}\nprofile = {"name": "Lumi", "level": "Intermediate"}\n\nprint("Skills:", skills)\nprint("Unique tags:", sorted(unique_tags))\nprint("Name:", profile["name"])`,
     samplePrompt: 'Compare Python lists, tuples, sets, and dictionaries with examples.',
   },
   {
@@ -125,30 +125,45 @@ export const PYTHON_ROADMAP: RoadmapTopic[] = [
 ];
 
 const genericTopics = (lang: ProgrammingLanguage): RoadmapTopic[] => {
-  const templates: Record<Exclude<ProgrammingLanguage, 'python'>, { hello: string; loop: string; fn: string; oop: string }> = {
+  const templates: Record<
+    Exclude<ProgrammingLanguage, 'python'>,
+    { hello: string; operators: string; condition: string; loop: string; fn: string; oop: string; dsa: string }
+  > = {
     javascript: {
-      hello: `const name = "Lumi";\nconst score = 95;\nconsole.log("Hello,", name, "| Score:", score);`,
+      hello: `const name = "Lumi";\nconst age = 20;\nconsole.log("Name:", name);\nconsole.log("Age:", age);`,
+      operators: `const left = 15, right = 4;\nconsole.log("Sum:", left + right);\nconsole.log("Is greater?", left > right);`,
+      condition: `const score = 82;\nif (score >= 60) {\n  console.log("Pass");\n} else {\n  console.log("Try again");\n}`,
       loop: `for (let i = 1; i <= 5; i++) {\n  console.log("Step", i);\n}`,
       fn: `function greet(student) {\n  return \`Welcome, \${student}!\`;\n}\nconsole.log(greet("Aarav"));`,
-      oop: `class Mentor {\n  constructor(name) { this.name = name; }\n  welcome() { return \`Hi from \${this.name}\`; }\n}\nconsole.log(new Mentor("Lumi").welcome());`,
+      oop: `class Mentor {\n  constructor(name) { this.name = name; }\n  welcome() { return \`Hello, \${this.name}!\`; }\n}\nconsole.log(new Mentor("Lumi").welcome());`,
+      dsa: `const values = [4, 8, 12, 16];\nconst target = 12;\nconst index = values.indexOf(target);\nconsole.log("Found index:", index);`,
     },
     java: {
-      hello: `public class Main {\n  public static void main(String[] args) {\n    String name = "Lumi";\n    System.out.println("Hello, " + name);\n  }\n}`,
+      hello: `public class Main {\n  public static void main(String[] args) {\n    String name = "Lumi";\n    int age = 20;\n    System.out.println("Name: " + name);\n    System.out.println("Age: " + age);\n  }\n}`,
+      operators: `public class Main {\n  public static void main(String[] args) {\n    int left = 15, right = 4;\n    System.out.println("Sum: " + (left + right));\n    System.out.println("Is greater? " + (left > right));\n  }\n}`,
+      condition: `public class Main {\n  public static void main(String[] args) {\n    int score = 82;\n    if (score >= 60) System.out.println("Pass");\n    else System.out.println("Try again");\n  }\n}`,
       loop: `public class Main {\n  public static void main(String[] args) {\n    for (int i = 1; i <= 5; i++) {\n      System.out.println("Step " + i);\n    }\n  }\n}`,
-      fn: `public class Main {\n  static String greet(String s) { return "Welcome, " + s; }\n  public static void main(String[] args) {\n    System.out.println(greet("Aarav"));\n  }\n}`,
-      oop: `class Mentor {\n  String name = "Lumi";\n  void hi() { System.out.println("Hi from " + name); }\n}`,
+      fn: `public class Main {\n  static String greet(String s) { return "Welcome, " + s + "!"; }\n  public static void main(String[] args) {\n    System.out.println(greet("Aarav"));\n  }\n}`,
+      oop: `class Mentor {\n  String name;\n  Mentor(String name) { this.name = name; }\n  void hi() { System.out.println("Hello, " + name + "!"); }\n  public static void main(String[] args) { new Mentor("Lumi").hi(); }\n}`,
+      dsa: `public class Main {\n  public static void main(String[] args) {\n    int[] values = {4, 8, 12, 16};\n    int target = 12, index = -1;\n    for (int i = 0; i < values.length; i++) {\n      if (values[i] == target) { index = i; break; }\n    }\n    System.out.println("Found index: " + index);\n  }\n}`,
     },
     c: {
-      hello: `#include <stdio.h>\nint main() {\n  printf("Hello from Lumi AI!\\n");\n  return 0;\n}`,
+      hello: `#include <stdio.h>\nint main() {\n  char name[] = "Lumi";\n  int age = 20;\n  printf("Name: %s\\n", name);\n  printf("Age: %d\\n", age);\n  return 0;\n}`,
+      operators: `#include <stdio.h>\nint main() {\n  int left = 15, right = 4;\n  printf("Sum: %d\\n", left + right);\n  printf("Is greater? %d\\n", left > right);\n  return 0;\n}`,
+      condition: `#include <stdio.h>\nint main() {\n  int score = 82;\n  if (score >= 60) printf("Pass\\n");\n  else printf("Try again\\n");\n  return 0;\n}`,
       loop: `#include <stdio.h>\nint main() {\n  for (int i = 1; i <= 5; i++) {\n    printf("Step %d\\n", i);\n  }\n  return 0;\n}`,
       fn: `#include <stdio.h>\nint add(int a, int b) { return a + b; }\nint main() {\n  printf("Sum: %d\\n", add(4, 6));\n  return 0;\n}`,
-      oop: `#include <stdio.h>\nstruct Student { char name[20]; int score; };\nint main() {\n  struct Student s = {"Aarav", 95};\n  printf("%s: %d\\n", s.name, s.score);\n  return 0;\n}`,
+      oop: `#include <stdio.h>\nstruct Student { char name[20]; int score; };\nint main() {\n  struct Student student = {"Aarav", 95};\n  printf("%s: %d\\n", student.name, student.score);\n  return 0;\n}`,
+      dsa: `#include <stdio.h>\nint main() {\n  int values[] = {4, 8, 12, 16}, target = 12, index = -1;\n  for (int i = 0; i < 4; i++) {\n    if (values[i] == target) { index = i; break; }\n  }\n  printf("Found index: %d\\n", index);\n  return 0;\n}`,
     },
     cpp: {
-      hello: `#include <iostream>\nusing namespace std;\nint main() {\n  cout << "Hello from Lumi AI!" << endl;\n  return 0;\n}`,
+      hello: `#include <iostream>\n#include <string>\nusing namespace std;\nint main() {\n  string name = "Lumi";\n  int age = 20;\n  cout << "Name: " << name << endl;\n  cout << "Age: " << age << endl;\n  return 0;\n}`,
+      operators: `#include <iostream>\nusing namespace std;\nint main() {\n  int left = 15, right = 4;\n  cout << "Sum: " << left + right << endl;\n  cout << boolalpha << "Is greater? " << (left > right) << endl;\n  return 0;\n}`,
+      condition: `#include <iostream>\nusing namespace std;\nint main() {\n  int score = 82;\n  if (score >= 60) cout << "Pass" << endl;\n  else cout << "Try again" << endl;\n}`,
       loop: `#include <iostream>\nusing namespace std;\nint main() {\n  for (int i = 1; i <= 5; i++) {\n    cout << "Step " << i << endl;\n  }\n  return 0;\n}`,
       fn: `#include <iostream>\nusing namespace std;\nint add(int a, int b) { return a + b; }\nint main() {\n  cout << "Sum: " << add(4, 6) << endl;\n  return 0;\n}`,
-      oop: `#include <iostream>\nusing namespace std;\nclass Mentor {\npublic:\n  string name = "Lumi";\n  void hi() { cout << "Hi from " << name << endl; }\n};\nint main() { Mentor m; m.hi(); }`,
+      oop: `#include <iostream>\n#include <string>\nusing namespace std;\nclass Mentor {\npublic:\n  string name = "Lumi";\n  void hi() { cout << "Hello, " << name << "!" << endl; }\n};\nint main() { Mentor m; m.hi(); }`,
+      dsa: `#include <iostream>\nusing namespace std;\nint main() {\n  int values[] = {4, 8, 12, 16}, target = 12, index = -1;\n  for (int i = 0; i < 4; i++) {\n    if (values[i] == target) { index = i; break; }\n  }\n  cout << "Found index: " << index << endl;\n}`,
     },
   };
 
@@ -157,12 +172,12 @@ const genericTopics = (lang: ProgrammingLanguage): RoadmapTopic[] => {
 
   return [
     { id: `${lang}-vars`, title: 'Variables and Data Types', stage: 'Foundations', level: 'Beginner', duration: '15 min', summary: `Core primitive types, constants, and output in ${label}.`, starterCode: t.hello, samplePrompt: `Explain variables and data types in ${label}.` },
-    { id: `${lang}-ops`, title: 'Operators & Expressions', stage: 'Foundations', level: 'Beginner', duration: '15 min', summary: `Arithmetic, relational, and logical expressions in ${label}.`, starterCode: t.hello, samplePrompt: `Explain operators in ${label} with examples.` },
-    { id: `${lang}-cond`, title: 'Conditional Statements', stage: 'Control Flow', level: 'Beginner', duration: '20 min', summary: `Branching logic using if/else and switch in ${label}.`, starterCode: t.hello, samplePrompt: `Explain conditional statements in ${label}.` },
+    { id: `${lang}-ops`, title: 'Operators & Expressions', stage: 'Foundations', level: 'Beginner', duration: '15 min', summary: `Arithmetic, relational, and logical expressions in ${label}.`, starterCode: t.operators, samplePrompt: `Explain operators in ${label} with examples.` },
+    { id: `${lang}-cond`, title: 'Conditional Statements', stage: 'Control Flow', level: 'Beginner', duration: '20 min', summary: `Branching logic using if/else and switch in ${label}.`, starterCode: t.condition, samplePrompt: `Explain conditional statements in ${label}.` },
     { id: `${lang}-loops`, title: 'Loops', stage: 'Control Flow', level: 'Beginner', duration: '20 min', summary: `Iterative control with for and while loops in ${label}.`, starterCode: t.loop, samplePrompt: `Explain loops in ${label} clearly.` },
     { id: `${lang}-fn`, title: 'Functions & Modularity', stage: 'Modular Code', level: 'Intermediate', duration: '25 min', summary: `Reusable functions, parameters, and return types in ${label}.`, starterCode: t.fn, samplePrompt: `Explain functions in ${label}.` },
     { id: `${lang}-oop`, title: lang === 'c' ? 'Structs & Pointers' : 'OOP & Classes', stage: 'Software Design', level: 'Intermediate', duration: '30 min', summary: lang === 'c' ? 'Group related fields and work with memory safely.' : `Encapsulation, constructors, and methods in ${label}.`, starterCode: t.oop, samplePrompt: lang === 'c' ? 'Explain structs and pointers in C.' : `Explain OOP concepts in ${label}.` },
-    { id: `${lang}-dsa`, title: 'Data Structures and Algorithms', stage: 'Interview Prep', level: 'Advanced', duration: '35 min', summary: `Arrays, hash maps, sorting, and complexity in ${label}.`, starterCode: t.loop, samplePrompt: `Give me an interview-ready DSA roadmap in ${label}.` },
+    { id: `${lang}-dsa`, title: 'Data Structures and Algorithms', stage: 'Interview Prep', level: 'Advanced', duration: '35 min', summary: `Arrays, hash maps, sorting, and complexity in ${label}.`, starterCode: t.dsa, samplePrompt: `Give me an interview-ready DSA roadmap in ${label}.` },
   ];
 };
 

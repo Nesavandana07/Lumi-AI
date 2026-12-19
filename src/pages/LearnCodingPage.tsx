@@ -35,6 +35,7 @@ import { runWorkspaceCode, WorkspaceRunResult } from '../utils/pythonDemoRunner'
 import { useApp } from '../context/AppContext';
 import { RobotCompanion } from '../components/RobotCompanion';
 import { MentorMessageBody } from '../components/MentorMessageBody';
+import { LessonPanel } from '../components/LessonPanel';
 
 type LumiState = 'idle' | 'thinking' | 'explaining' | 'happy' | 'encouraging';
 
@@ -145,7 +146,7 @@ export const LearnCodingPage: React.FC = () => {
   // Code workspace state
   const [code, setCode] = useState<string>(topic.starterCode);
   const [runResult, setRunResult] = useState<WorkspaceRunResult | null>(null);
-  const [activeCenterTab, setActiveCenterTab] = useState<'mentor' | 'workspace'>('mentor');
+  const [activeCenterTab, setActiveCenterTab] = useState<'lesson' | 'mentor' | 'workspace'>('lesson');
 
   // Lumi character state & speech bubble
   const [lumiState, setLumiState] = useState<LumiState>('idle');
@@ -555,7 +556,7 @@ export const LearnCodingPage: React.FC = () => {
           {/* Learning Level */}
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300 mb-2">
-              Learning Level
+              Lumi Explanation Level
             </p>
             <div className="grid grid-cols-3 gap-1 rounded-2xl bg-violet-500/8 dark:bg-white/5 p-1 border border-violet-200/40 dark:border-white/10">
               {LEVELS.map((lvl) => (
@@ -654,7 +655,7 @@ export const LearnCodingPage: React.FC = () => {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-violet-500/12 px-2.5 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-300">
-                    {LANGUAGE_META[language].name} • {level}
+                    {LANGUAGE_META[language].name} • {topic.level} lesson
                   </span>
                   <span className="rounded-full bg-blue-500/12 px-2.5 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
                     {topic.stage}
@@ -666,6 +667,16 @@ export const LearnCodingPage: React.FC = () => {
 
               {/* Tab switcher */}
               <div className="flex items-center gap-1 rounded-2xl bg-violet-500/8 dark:bg-white/5 p-1 border border-violet-200/40 dark:border-white/10">
+                <button
+                  onClick={() => setActiveCenterTab('lesson')}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    activeCenterTab === 'lesson'
+                      ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-violet-200/75'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" /> Lesson
+                </button>
                 <button
                   onClick={() => setActiveCenterTab('mentor')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
@@ -730,6 +741,17 @@ export const LearnCodingPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {activeCenterTab === 'lesson' && (
+            <LessonPanel
+              key={`${language}-${topic.id}`}
+              topic={topic}
+              language={language}
+              isComplete={progress.completedTopicIds.includes(topic.id)}
+              onComplete={() => toggleTopicComplete(topic.id, topic.title)}
+              onOpenWorkspace={() => setActiveCenterTab('workspace')}
+            />
+          )}
 
           {/* ===== AI MENTOR CHAT VIEW ===== */}
           {activeCenterTab === 'mentor' && (

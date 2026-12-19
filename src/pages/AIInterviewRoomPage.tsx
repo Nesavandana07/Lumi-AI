@@ -57,11 +57,11 @@ export const AIInterviewRoomPage: React.FC = () => {
   const [elapsed, setElapsed] = useState(0);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState('');
-  const [autoListen, setAutoListen] = useState(true);
+  const [autoListen, setAutoListen] = useState(false);
   const [conversationLog, setConversationLog] = useState<{ role: 'ai' | 'user'; text: string }[]>([]);
   const [robotExpr, setRobotExpr] = useState<RobotExpression>('interviewer');
   const [speechBubble, setSpeechBubble] = useState<string>(
-    `Hello ${profile.name.split(' ')[0]}! I’m Lumi, your AI interviewer. When you’re ready, tap “Begin Interview” and I’ll ask one question at a time.`,
+    `Hello ${profile.name.split(' ')[0]}! I’m Lumi, your AI interviewer. Begin whenever you’re ready. Your camera and microphone stay off until you choose to enable them.`,
   );
   const [showTip, setShowTip] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
@@ -134,7 +134,7 @@ export const AIInterviewRoomPage: React.FC = () => {
         setCameraError('Webcam preview unavailable — continue with avatar & voice/text.');
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       streamRef.current = stream;
       setCameraOn(true);
       setCameraError('');
@@ -142,18 +142,7 @@ export const AIInterviewRoomPage: React.FC = () => {
         if (videoRef.current) videoRef.current.srcObject = stream;
       });
     } catch {
-      // Try video-only fallback before reporting denied
-      try {
-        const videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        streamRef.current = videoStream;
-        setCameraOn(true);
-        setCameraError('Microphone permission denied — you can type answers.');
-        requestAnimationFrame(() => {
-          if (videoRef.current) videoRef.current.srcObject = videoStream;
-        });
-      } catch {
-        setCameraError('Camera/Mic permission declined — text-only mode active.');
-      }
+      setCameraError('Camera permission was not granted. You can continue without a preview.');
     }
   };
 
@@ -182,12 +171,11 @@ export const AIInterviewRoomPage: React.FC = () => {
     }
   };
 
-  const handleBegin = async () => {
+  const handleBegin = () => {
     setIntroDone(true);
     setConversationLog([]);
     setRobotExpr(settings.voiceEnabled ? 'talking' : 'interviewer');
-    setSpeechBubble('Let’s begin! Enabling camera and microphone if permitted — speak naturally after my question.');
-    await requestCameraPreview();
+    setSpeechBubble('Let’s begin! Camera and microphone remain off unless you enable them.');
   };
 
   const handleEvaluate = async () => {
@@ -500,9 +488,10 @@ export const AIInterviewRoomPage: React.FC = () => {
               type="checkbox"
               checked={autoListen}
               onChange={(e) => setAutoListen(e.target.checked)}
+              title="When enabled, voice recognition starts after Lumi asks a question. Your browser may request microphone permission."
               className="rounded border-violet-300 text-violet-600"
             />
-            Auto-listen
+            Auto-listen (mic)
           </label>
           {(['Mixed', 'Technical', 'Behavioral', 'HR'] as const).map((tr) => (
             <button
@@ -622,7 +611,7 @@ export const AIInterviewRoomPage: React.FC = () => {
                     ? 'bg-rose-500 border-rose-300 text-white animate-pulse'
                     : 'bg-white/15 backdrop-blur-md border-white/20 text-white hover:bg-violet-600'
                 }`}
-                title={isListening ? 'Stop listening' : sttSupported ? 'Start voice input' : 'Voice unavailable — use text'}
+                title={isListening ? 'Stop listening' : sttSupported ? 'Start voice input (your browser may ask permission)' : 'Voice unavailable — use text'}
               >
                 {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
@@ -631,7 +620,7 @@ export const AIInterviewRoomPage: React.FC = () => {
                 className={`flex h-11 w-11 items-center justify-center rounded-full border transition shadow-lg ${
                   cameraOn ? 'bg-violet-600 border-violet-300 text-white' : 'bg-white/15 backdrop-blur-md border-white/20 text-white hover:bg-violet-600'
                 }`}
-                title="Toggle camera preview"
+                title="Toggle optional camera preview (your browser will ask permission)"
               >
                 {cameraOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
               </button>
